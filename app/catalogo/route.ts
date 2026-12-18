@@ -1,13 +1,9 @@
-import { readFile } from "fs/promises";
+import { createReadStream } from "fs";
+import { Readable } from "stream";
 import path from "path";
-import { NextResponse } from "next/server";
 
-// IMPORTANTE: force-dynamic (no force-static). Con force-static, Next.js
-// "hornea" el HTML una sola vez y en despliegues siguientes reutiliza esa
-// version cacheada del build anterior, aunque el archivo .html haya
-// cambiado en el repositorio (por eso el catalogo se quedaba pegado en
-// una version vieja). Con force-dynamic, el archivo se lee de nuevo en
-// cada solicitud, garantizando que siempre se sirva el contenido actual.
+// force-dynamic: el archivo se lee en cada solicitud (no queda pegado a una
+// version horneada en un build anterior).
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
@@ -17,10 +13,15 @@ const catalogFile = path.join(
   "911_Nails_Catalogo_V39_5_Confianza_Fidelizacion-2.html",
 );
 
+// Se envia el HTML en streaming: las funciones de Vercel limitan a ~4.5 MB las
+// respuestas normales, pero las respuestas en streaming no tienen ese limite.
+// El catalogo (con imagenes embebidas) pesa mas de 6 MB.
 export async function GET() {
-  const html = await readFile(catalogFile, "utf8");
+  const stream = Readable.toWeb(
+    createReadStream(catalogFile),
+  ) as unknown as ReadableStream;
 
-  return new NextResponse(html, {
+  return new Response(stream, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store, must-revalidate",
